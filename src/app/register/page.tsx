@@ -1,15 +1,20 @@
-
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Suspense, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import { supabase } from '../lib/supabase'
 
 type AccountRole = 'customer' | 'professional'
 
-export default function RegisterPage() {
-  const [role, setRole] = useState<AccountRole>('customer')
+function RegisterForm() {
+  // Get selected account type from URL
+  const searchParams = useSearchParams()
+  const [role] = useState<AccountRole>(
+    searchParams.get('role') === 'professional' ? 'professional' : 'customer'
+  )
+
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -21,35 +26,18 @@ export default function RegisterPage() {
   const turnstileRef = useRef<TurnstileInstance | null>(null)
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
-  // Get selected account type from URL
-  useEffect(() => {
-    const selectedRole = new URLSearchParams(window.location.search).get('role')
-
-    if (selectedRole === 'customer' || selectedRole === 'professional') {
-      setRole(selectedRole)
-    }
-  }, [])
-
   // Password requirements
-  const passwordChecks = {
-    length: password.length >= 8,
-    uppercase: (password.match(/[A-Z]/g)?.length ?? 0) >= 2,
-    number: /\d/.test(password),
-    symbol: /[^A-Za-z0-9]/.test(password),
-  }
-
-  const passwordValid =
-    passwordChecks.length &&
-    passwordChecks.uppercase &&
-    passwordChecks.number &&
-    passwordChecks.symbol
-
   const requirements = [
-    { valid: passwordChecks.length, label: 'At least 8 characters' },
-    { valid: passwordChecks.uppercase, label: 'At least 2 uppercase letters' },
-    { valid: passwordChecks.number, label: 'At least 1 number' },
-    { valid: passwordChecks.symbol, label: 'At least 1 special character' },
+    { valid: password.length >= 8, label: 'At least 8 characters' },
+    {
+      valid: (password.match(/[A-Z]/g)?.length ?? 0) >= 2,
+      label: 'At least 2 uppercase letters',
+    },
+    { valid: /\d/.test(password), label: 'At least 1 number' },
+    { valid: /[^A-Za-z0-9]/.test(password), label: 'At least 1 special character' },
   ]
+
+  const passwordValid = requirements.every((item) => item.valid)
 
   // Register account
   async function handleRegister(e: FormEvent<HTMLFormElement>) {
@@ -87,24 +75,22 @@ export default function RegisterPage() {
 
       if (error) throw error
 
-      if (data.user) {
-        setMessage(
-          'Account created! Please check your email and click the confirmation link before logging in.'
-        )
-        setMessageType('success')
-        setPassword('')
-      } else {
+      if (!data.user) {
         throw new Error('Registration could not be completed.')
       }
+
+      setMessage(
+        'Account created! Please check your email and click the confirmation link before logging in.'
+      )
+      setMessageType('success')
+      setPassword('')
     } catch (error: unknown) {
       console.error('Registration error:', error)
-
       setMessage(
         error instanceof Error
           ? error.message
           : 'Something went wrong. Please try again.'
       )
-
       setMessageType('error')
     } finally {
       setLoading(false)
@@ -113,16 +99,17 @@ export default function RegisterPage() {
     }
   }
 
+  const inputClass =
+    'w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900 placeholder:text-slate-400'
+  const labelClass = 'mb-2 block text-sm font-medium text-slate-800'
+
   return (
     <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg text-slate-900">
-
-        {/* Logo */}
         <Link href="/" className="text-2xl font-bold text-blue-900">
           NamiWorks
         </Link>
 
-        {/* Heading */}
         <h1 className="mt-6 text-3xl font-bold text-slate-900">
           Create your account
         </h1>
@@ -134,10 +121,7 @@ export default function RegisterPage() {
         {/* Selected account type */}
         <div className="mt-5 flex items-center justify-between rounded-lg border border-blue-200 bg-blue-50 p-3">
           <div>
-            <p className="text-xs text-blue-700">
-              You are joining as
-            </p>
-
+            <p className="text-xs text-blue-700">You are joining as</p>
             <p className="font-semibold text-blue-900">
               {role === 'customer' ? 'Customer' : 'Professional'}
             </p>
@@ -152,55 +136,41 @@ export default function RegisterPage() {
         </div>
 
         <form onSubmit={handleRegister} className="mt-6 space-y-5">
-
-          {/* Full name */}
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-800">
-              Full name
-            </label>
-
+            <label className={labelClass}>Full name</label>
             <input
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900 placeholder:text-slate-400"
+              className={inputClass}
               placeholder="Enter your full name"
             />
           </div>
 
-          {/* Email */}
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-800">
-              Email address
-            </label>
-
+            <label className={labelClass}>Email address</label>
             <input
               required
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900 placeholder:text-slate-400"
+              className={inputClass}
               placeholder="you@example.com"
             />
           </div>
 
-          {/* Password */}
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-800">
-              Password
-            </label>
-
+            <label className={labelClass}>Password</label>
             <input
               required
               type="password"
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900 placeholder:text-slate-400"
+              className={inputClass}
               placeholder="Create a strong password"
             />
 
-            {/* Password checklist */}
             <div className="mt-3 rounded-lg bg-slate-50 p-3">
               <p className="mb-2 text-sm font-semibold text-slate-700">
                 Password requirements
@@ -218,7 +188,6 @@ export default function RegisterPage() {
                     >
                       {item.valid ? '✓' : '○'}
                     </span>
-
                     <span
                       className={`text-sm ${
                         item.valid ? 'text-green-700' : 'text-slate-500'
@@ -234,9 +203,7 @@ export default function RegisterPage() {
 
           {/* Cloudflare Turnstile */}
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-800">
-              Security verification
-            </label>
+            <label className={labelClass}>Security verification</label>
 
             {siteKey ? (
               <Turnstile
@@ -253,7 +220,6 @@ export default function RegisterPage() {
             )}
           </div>
 
-          {/* Create account button */}
           <button
             type="submit"
             disabled={loading || !captchaToken || !siteKey || !passwordValid}
@@ -262,7 +228,6 @@ export default function RegisterPage() {
             {loading ? 'Creating account...' : 'Create account'}
           </button>
 
-          {/* Success and error messages */}
           {message && (
             <p
               role="status"
@@ -277,7 +242,6 @@ export default function RegisterPage() {
           )}
         </form>
 
-        {/* Login link */}
         <p className="mt-6 text-center text-sm text-slate-600">
           Already have an account?{' '}
           <Link href="/login" className="font-semibold text-blue-800">
@@ -286,5 +250,19 @@ export default function RegisterPage() {
         </p>
       </div>
     </main>
+  )
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-slate-50">
+          <p className="font-semibold text-slate-600">Loading...</p>
+        </main>
+      }
+    >
+      <RegisterForm />
+    </Suspense>
   )
 }

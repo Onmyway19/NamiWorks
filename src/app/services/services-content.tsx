@@ -1,10 +1,10 @@
-
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { supabase } from '../lib/supabase'
+import LogoutButton from '../components/LogoutButton'
 
 type Service = {
   id: string
@@ -61,6 +61,37 @@ export default function ServicesPage() {
   const [location, setLocation] = useState('All locations')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [signedIn, setSignedIn] = useState(false)
+  const [isProfessional, setIsProfessional] = useState(false)
+
+  // Find out whether a user is logged in so the navigation can adapt
+  useEffect(() => {
+    let isMounted = true
+
+    async function checkUser() {
+      const { data } = await supabase.auth.getUser()
+
+      if (!isMounted || !data.user) return
+
+      setSignedIn(true)
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', data.user.id)
+        .single()
+
+      if (isMounted && profile?.role === 'professional') {
+        setIsProfessional(true)
+      }
+    }
+
+    checkUser()
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   // Fetch active services from Supabase
   useEffect(() => {
@@ -164,19 +195,36 @@ if (initialQuery !== previousQuery) {
               Home
             </Link>
 
-            <Link
-              href="/login"
-              className="rounded-full px-4 py-2 text-sm font-semibold hover:bg-slate-100"
-            >
-              Log in
-            </Link>
+            {signedIn ? (
+              <>
+                {isProfessional && (
+                  <Link
+                    href="/add-service"
+                    className="rounded-full bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600"
+                  >
+                    Publish a service
+                  </Link>
+                )}
 
-            <Link
-              href="/register"
-              className="rounded-full bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600"
-            >
-              Get started
-            </Link>
+                <LogoutButton />
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="rounded-full px-4 py-2 text-sm font-semibold hover:bg-slate-100"
+                >
+                  Log in
+                </Link>
+
+                <Link
+                  href="/choose-account"
+                  className="rounded-full bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600"
+                >
+                  Get started
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </nav>

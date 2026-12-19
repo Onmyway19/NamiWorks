@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import { supabase } from '../lib/supabase'
+import { getPasswordRequirements, isPasswordValid } from '../lib/password'
 
 type AccountRole = 'customer' | 'professional'
 
@@ -26,18 +27,9 @@ function RegisterForm() {
   const turnstileRef = useRef<TurnstileInstance | null>(null)
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
-  // Password requirements
-  const requirements = [
-    { valid: password.length >= 8, label: 'At least 8 characters' },
-    {
-      valid: (password.match(/[A-Z]/g)?.length ?? 0) >= 2,
-      label: 'At least 2 uppercase letters',
-    },
-    { valid: /\d/.test(password), label: 'At least 1 number' },
-    { valid: /[^A-Za-z0-9]/.test(password), label: 'At least 1 special character' },
-  ]
-
-  const passwordValid = requirements.every((item) => item.valid)
+  // Password requirements (shared with the reset-password page)
+  const requirements = getPasswordRequirements(password)
+  const passwordValid = isPasswordValid(password)
 
   // Register account
   async function handleRegister(e: FormEvent<HTMLFormElement>) {

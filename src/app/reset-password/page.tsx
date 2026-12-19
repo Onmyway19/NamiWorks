@@ -1,10 +1,10 @@
-
 'use client'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
+import { isPasswordValid } from '../lib/password'
 
 export default function ResetPasswordPage() {
   const router = useRouter()
@@ -38,8 +38,10 @@ export default function ResetPasswordPage() {
       return
     }
 
-    if (password.length < 8) {
-      setMessage('Password must be at least 8 characters.')
+    if (!isPasswordValid(password)) {
+      setMessage(
+        'Your password must have at least 8 characters, 2 uppercase letters, 1 number and 1 special character.'
+      )
       return
     }
 

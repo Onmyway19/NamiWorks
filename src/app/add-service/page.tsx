@@ -1,10 +1,10 @@
-
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
+import LogoutButton from '../components/LogoutButton'
 
 const categories = [
   'Plumbing',
@@ -67,6 +67,19 @@ export default function AddServicePage() {
         .single()
 
       if (!profileError && profile?.role === 'professional') {
+        // Professionals must have completed two-step verification.
+        // This is a convenience guard only: the database policy for
+        // publishing must enforce the same rule (aal2).
+        const { data: aal } =
+          await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+
+        if (aal?.currentLevel !== 'aal2') {
+          router.replace(
+            aal?.nextLevel === 'aal2' ? '/mfa-verify' : '/mfa-setup'
+          )
+          return
+        }
+
         setIsProfessional(true)
       }
 
@@ -74,7 +87,7 @@ export default function AddServicePage() {
     }
 
     checkUser()
-  }, [])
+  }, [router])
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -181,12 +194,16 @@ export default function AddServicePage() {
             <span className="text-orange-500">Nami</span>Works.
           </Link>
 
-          <Link
-            href="/services"
-            className="text-sm font-semibold text-slate-600 hover:text-orange-500"
-          >
-            Browse services
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/services"
+              className="text-sm font-semibold text-slate-600 hover:text-orange-500"
+            >
+              Browse services
+            </Link>
+
+            <LogoutButton />
+          </div>
         </div>
       </nav>
 

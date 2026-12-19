@@ -1,359 +1,250 @@
+
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
-import LogoutButton from '../components/LogoutButton'
 
-const categories = [
-  'Plumbing',
-  'Cleaning',
-  'Electrical',
-  'Painting',
-  'Construction',
-  'Carpentry',
-  'Roofing',
-  'Computer Repair',
-  'IT Support',
-  'Web Design',
-  'Photography',
-  'Mechanics',
-  'Car Wash',
-  'Hair Styling',
-  'Makeup',
-  'Tutoring',
-  'Catering',
-  'Event Planning',
-  'Gardening',
-  'Moving',
-  'Other',
-]
-
-export default function AddServicePage() {
-  const router = useRouter()
-
-  const [checking, setChecking] = useState(true)
-  const [userId, setUserId] = useState('')
-  const [isProfessional, setIsProfessional] = useState(false)
-
-  const [businessName, setBusinessName] = useState('')
-  const [category, setCategory] = useState('Plumbing')
-  const [description, setDescription] = useState('')
-  const [location, setLocation] = useState('')
-  const [phone, setPhone] = useState('')
-  const [price, setPrice] = useState('')
-
-  const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState('')
+export default function MFASetupPage() {
+  const [factorId, setFactorId] = useState('')
+  const [qrCode, setQrCode] = useState('')
+  const [secret, setSecret] = useState('')
+  const [code, setCode] = useState('')
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState(false)
 
-  // Check whether the visitor is a logged-in professional
-  useEffect(() => {
-    async function checkUser() {
-      const { data: authData } = await supabase.auth.getUser()
+  async function startEnrollment() {
+    setLoading(true)
+    setError('')
 
-      if (!authData.user) {
-        setChecking(false)
-        return
+    try {
+      const { data: userData, error: userError } =
+        await supabase.auth.getUser()
+
+      if (userError) throw userError
+
+      if (!userData.user) {
+        throw new Error('Please log in before setting up two-step verification.')
       }
 
-      setUserId(authData.user.id)
+      const { data: factorsData, error: factorsError } =
+        await supabase.auth.mfa.listFactors()
 
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', authData.user.id)
-        .single()
+      if (factorsError) throw factorsError
 
-      if (!profileError && profile?.role === 'professional') {
-        // Professionals must have completed two-step verification.
-        // This is a convenience guard only: the database policy for
-        // publishing must enforce the same rule (aal2).
-        const { data: aal } =
-          await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      const verifiedFactors = factorsData.totp.filter(
+        (factor) => factor.status === 'verified'
+      )
 
-        if (aal?.currentLevel !== 'aal2') {
-          router.replace(
-            aal?.nextLevel === 'aal2' ? '/mfa-verify' : '/mfa-setup'
-          )
-          return
-        }
-
-        setIsProfessional(true)
+      if (verifiedFactors.length >= 5) {
+        throw new Error('You have reached the maximum of five verified authenticator factors.')
       }
 
-      setChecking(false)
+      const { data, error: enrollError } =
+        await supabase.auth.mfa.enroll({
+          factorType: 'totp',
+          friendlyName: 'NamiWorks Authenticator',
+        })
+
+      if (enrollError) throw enrollError
+
+      setFactorId(data.id)
+      setQrCode(data.totp.qr_code)
+      setSecret(data.totp.secret)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not start authenticator setup.'
+      )
+    } finally {
+      setLoading(false)
     }
+  }
 
-    checkUser()
-  }, [router])
-
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function verifyCode(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
 
+    if (!factorId || !/^\d{6}$/.test(code)) {
+      setError('Please enter a valid six-digit authenticator code.')
+      return
+    }
+
+    setLoading(true)
     setError('')
-    setMessage('')
 
-    if (!userId || !isProfessional) {
-      setError('You must be logged in as a professional to publish a service.')
-      return
-    }
+    try {
+      const { data: challengeData, error: challengeError } =
+        await supabase.auth.mfa.challenge({
+          factorId,
+        })
 
-    if (price.trim() && (!Number.isFinite(Number(price)) || Number(price) < 0)) {
-      setError('Please enter a valid starting price.')
-      return
-    }
+      if (challengeError) throw challengeError
 
-    setSaving(true)
-
-    const { error: insertError } = await supabase
-      .from('services')
-      .insert({
-        professional_id: userId,
-        business_name: businessName.trim(),
-        service_category: category,
-        description: description.trim(),
-        location: location.trim(),
-        phone: phone.trim() || null,
-        price_from: price.trim() ? Number(price) : null,
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId,
+        challengeId: challengeData.id,
+        code,
       })
 
-    if (insertError) {
-      console.error('Service publishing error:', insertError.message)
-      setError(insertError.message)
-      setSaving(false)
-      return
+      if (verifyError) throw verifyError
+
+      setSuccess(true)
+      setCode('')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Verification failed. Please try again.'
+      )
+    } finally {
+      setLoading(false)
     }
-
-    setMessage('Your service has been published successfully!')
-
-    setSaving(false)
-
-    setTimeout(() => {
-      router.push('/services')
-      router.refresh()
-    }, 1200)
-  }
-
-  if (checking) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="font-semibold text-slate-600">
-          Checking your account...
-        </p>
-      </main>
-    )
-  }
-
-  if (!userId) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
-        <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-sm">
-          <h1 className="text-2xl font-extrabold">Log in first</h1>
-          <p className="mt-3 text-slate-500">
-            You need to log in before publishing a service.
-          </p>
-          <Link
-            href="/login"
-            className="mt-6 inline-block rounded-full bg-orange-500 px-6 py-3 font-bold text-white hover:bg-orange-600"
-          >
-            Log in
-          </Link>
-        </div>
-      </main>
-    )
-  }
-
-  if (!isProfessional) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
-        <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-sm">
-          <h1 className="text-2xl font-extrabold">Professional account required</h1>
-          <p className="mt-3 text-slate-500">
-            Only registered professionals can publish services on NamiWorks.
-          </p>
-          <Link
-            href="/"
-            className="mt-6 inline-block rounded-full bg-orange-500 px-6 py-3 font-bold text-white hover:bg-orange-600"
-          >
-            Back to home
-          </Link>
-        </div>
-      </main>
-    )
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
+    <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+      <div className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-lg text-slate-900">
 
-      {/* Navigation */}
-      <nav className="border-b border-slate-100 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link href="/" className="text-2xl font-extrabold">
-            <span className="text-orange-500">Nami</span>Works.
-          </Link>
+        <Link href="/" className="text-2xl font-bold text-blue-900">
+          NamiWorks
+        </Link>
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/services"
-              className="text-sm font-semibold text-slate-600 hover:text-orange-500"
-            >
-              Browse services
-            </Link>
-
-            <LogoutButton />
+        <div className="mt-6 flex items-center gap-3">
+          <div className="rounded-full bg-blue-100 p-3">
+            <span className="text-2xl">🔐</span>
           </div>
-        </div>
-      </nav>
 
-      {/* Form */}
-      <section className="px-6 py-12">
-        <div className="mx-auto max-w-2xl">
-
-          <div className="mb-8">
-            <span className="text-sm font-bold uppercase tracking-widest text-orange-500">
-              Grow your business
-            </span>
-
-            <h1 className="mt-3 text-3xl font-extrabold sm:text-4xl">
-              Publish your service.
+          <div>
+            <h1 className="text-2xl font-bold">
+              Two-step verification
             </h1>
-
-            <p className="mt-3 text-slate-500">
-              Tell customers what you offer and help them find your business.
+            <p className="text-sm text-slate-600">
+              Secure your NamiWorks account.
             </p>
           </div>
+        </div>
 
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-6 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm sm:p-8"
-          >
+        {success ? (
+          <div className="mt-8 rounded-xl border border-green-200 bg-green-50 p-5">
+            <h2 className="text-lg font-bold text-green-800">
+              Two-step verification enabled!
+            </h2>
 
-            <div>
-              <label className="mb-2 block text-sm font-semibold">
-                Business name
-              </label>
-              <input
-                required
-                maxLength={100}
-                value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
-                placeholder="e.g. John Plumbing Services"
-                className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-              />
-            </div>
+            <p className="mt-2 text-sm text-green-700">
+              Your authenticator app has been successfully connected to your NamiWorks account.
+            </p>
 
-            <div>
-              <label className="mb-2 block text-sm font-semibold">
-                Service category
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 outline-none focus:border-orange-400"
-              >
-                {categories.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Link
+              href="/"
+              className="mt-5 inline-block rounded-lg bg-blue-900 px-5 py-3 font-semibold text-white hover:bg-blue-800"
+            >
+              Continue to NamiWorks
+            </Link>
+          </div>
+        ) : !qrCode ? (
+          <div className="mt-8">
+            <h2 className="text-lg font-semibold">
+              Set up your authenticator
+            </h2>
 
-            <div>
-              <label className="mb-2 block text-sm font-semibold">
-                Description
-              </label>
-              <textarea
-                required
-                minLength={10}
-                maxLength={1000}
-                rows={5}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe the services you provide..."
-                className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-              />
-              <p className="mt-1 text-xs text-slate-400">
-                Explain what customers can expect from your service.
-              </p>
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold">
-                Location
-              </label>
-              <input
-                required
-                maxLength={100}
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g. Windhoek"
-                className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-              />
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold">
-                Phone number
-              </label>
-              <input
-                type="tel"
-                maxLength={30}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="e.g. +264 81 123 4567"
-                className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-              />
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold">
-                Starting price (N$)
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                placeholder="e.g. 250"
-                className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-              />
-              <p className="mt-1 text-xs text-slate-400">
-                Optional. Leave blank if you prefer customers to request a quote.
-              </p>
-            </div>
-
-            {error && (
-              <div className="rounded-xl bg-red-50 p-4 text-sm text-red-600">
-                {error}
-              </div>
-            )}
-
-            {message && (
-              <div className="rounded-xl bg-green-50 p-4 text-sm text-green-700">
-                {message}
-              </div>
-            )}
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Connect an authenticator app such as Google Authenticator or Microsoft Authenticator. You will use it to generate a six-digit security code when verifying your identity.
+            </p>
 
             <button
-              type="submit"
-              disabled={saving}
-              className="w-full rounded-full bg-orange-500 px-6 py-4 font-bold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+              type="button"
+              onClick={startEnrollment}
+              disabled={loading}
+              className="mt-6 w-full rounded-lg bg-blue-900 p-3 font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
             >
-              {saving ? 'Publishing...' : 'Publish service'}
+              {loading ? 'Preparing setup...' : 'Enable two-step verification'}
             </button>
+          </div>
+        ) : (
+          <div className="mt-8">
+            <h2 className="text-lg font-semibold">
+              Step 1: Scan this QR code
+            </h2>
 
-          </form>
-        </div>
-      </section>
+            <p className="mt-2 text-sm text-slate-600">
+              Open your authenticator app and scan the QR code below.
+            </p>
 
-      <footer className="bg-slate-950 px-6 py-8 text-center text-sm text-slate-400">
-        © {new Date().getFullYear()} NamiWorks. Connecting Namibia, one service at a time.
-      </footer>
+            <div className="mt-5 flex justify-center rounded-xl border border-slate-200 bg-white p-4">
+              <img
+                src={qrCode}
+                alt="NamiWorks authenticator setup QR code"
+                className="h-56 w-56"
+              />
+            </div>
 
+            <div className="mt-5 rounded-lg bg-slate-50 p-4">
+              <p className="text-sm font-semibold text-slate-700">
+                Unable to scan the QR code?
+              </p>
+
+              <p className="mt-2 break-all font-mono text-sm text-slate-600">
+                {secret}
+              </p>
+
+              <p className="mt-2 text-xs text-slate-500">
+                Enter this setup key manually in your authenticator app. Keep it private.
+              </p>
+            </div>
+
+            <form onSubmit={verifyCode} className="mt-7 space-y-4">
+              <div>
+                <label className="mb-2 block text-sm font-semibold">
+                  Step 2: Enter your six-digit code
+                </label>
+
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  pattern="[0-9]{6}"
+                  required
+                  value={code}
+                  onChange={(e) =>
+                    setCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                  }
+                  placeholder="000000"
+                  className="w-full rounded-lg border border-slate-300 p-3 text-center text-2xl tracking-[0.5em] text-slate-900"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || code.length !== 6}
+                className="w-full rounded-lg bg-blue-900 p-3 font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+              >
+                {loading ? 'Verifying...' : 'Verify and enable'}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+          >
+            {error}
+          </p>
+        )}
+
+        {!success && (
+          <Link
+            href="/"
+            className="mt-6 block text-center text-sm font-medium text-slate-600 hover:text-blue-900"
+          >
+            ← Back
+          </Link>
+        )}
+      </div>
     </main>
   )
 }

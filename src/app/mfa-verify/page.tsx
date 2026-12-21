@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
+import { friendlyError } from '../lib/messages'
 
 export default function MFAVerifyPage() {
   const router = useRouter()
@@ -52,9 +53,10 @@ export default function MFAVerifyPage() {
         setFactorId(verified.id)
       } catch (err) {
         setError(
-          err instanceof Error
-            ? err.message
-            : 'Could not prepare verification. Please log in again.'
+          friendlyError(
+            err,
+            "We couldn't get verification ready. Please log in again."
+          )
         )
       } finally {
         setChecking(false)
@@ -81,7 +83,7 @@ export default function MFAVerifyPage() {
     e.preventDefault()
 
     if (!factorId || !/^\d{6}$/.test(code)) {
-      setError('Please enter the six-digit code from your authenticator app.')
+      setError('Enter the 6-digit code shown in your authenticator app.')
       return
     }
 
@@ -112,9 +114,10 @@ export default function MFAVerifyPage() {
       await goToDestination(userData.user.id)
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Verification failed. Please try again.'
+        friendlyError(
+          err,
+          "We couldn't verify that code. Please try again."
+        )
       )
       setCode('')
     } finally {

@@ -1,9 +1,9 @@
-
 'use client'
 
 import { useState, useRef, type FormEvent } from 'react'
 import Link from 'next/link'
 import { supabase } from '../lib/supabase'
+import { friendlyError, messages, UserMessageError } from '../lib/messages'
 import {
   Turnstile,
   type TurnstileInstance,
@@ -28,7 +28,7 @@ export default function ForgotPasswordPage() {
 
     try {
       if (siteKey && !captchaToken) {
-        throw new Error('Please complete the security verification.')
+        throw new UserMessageError(messages.securityCheck)
       }
 
       const { error: resetError } =
@@ -43,14 +43,15 @@ export default function ForgotPasswordPage() {
       if (resetError) throw resetError
 
       setMessage(
-        'If an account exists with that email, a password reset link will be sent.'
+        "Check your inbox. If there's a NamiWorks account for that email, a reset link is on its way. It can take a minute, and don't forget to look in your spam folder."
       )
 
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to send reset email. Please try again.'
+        friendlyError(
+          err,
+          "We couldn't send the reset email just now. Please try again in a moment."
+        )
       )
     } finally {
       setLoading(false)
@@ -72,7 +73,7 @@ export default function ForgotPasswordPage() {
         </h1>
 
         <p className="mt-2 text-slate-600">
-          Enter your email address and well send you a password reset link.
+          No worries, it happens. Enter your email and we&apos;ll send you a link to reset it.
         </p>
 
         <form onSubmit={handleReset} className="mt-8 space-y-5">

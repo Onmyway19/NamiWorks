@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
 import LogoutButton from '../components/LogoutButton'
+import { friendlyError } from '../lib/messages'
 
 const categories = [
   'Plumbing',
@@ -96,12 +97,12 @@ export default function AddServicePage() {
     setMessage('')
 
     if (!userId || !isProfessional) {
-      setError('You must be logged in as a professional to publish a service.')
+      setError('Please log in with a professional account to publish a service.')
       return
     }
 
     if (price.trim() && (!Number.isFinite(Number(price)) || Number(price) < 0)) {
-      setError('Please enter a valid starting price.')
+      setError('Enter a starting price as a number (for example 250), or leave it blank.')
       return
     }
 
@@ -120,13 +121,17 @@ export default function AddServicePage() {
       })
 
     if (insertError) {
-      console.error('Service publishing error:', insertError.message)
-      setError(insertError.message)
+      setError(
+        friendlyError(
+          insertError,
+          "We couldn't publish your service just now. Your details are still here, so please try again in a moment."
+        )
+      )
       setSaving(false)
       return
     }
 
-    setMessage('Your service has been published successfully!')
+    setMessage("You're live! Customers can find your service now. Taking you to the marketplace...")
 
     setSaving(false)
 
@@ -140,7 +145,7 @@ export default function AddServicePage() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50">
         <p className="font-semibold text-slate-600">
-          Checking your account...
+          Just a moment...
         </p>
       </main>
     )
@@ -150,9 +155,9 @@ export default function AddServicePage() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
         <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-sm">
-          <h1 className="text-2xl font-extrabold">Log in first</h1>
+          <h1 className="text-2xl font-extrabold">Log in to publish</h1>
           <p className="mt-3 text-slate-500">
-            You need to log in before publishing a service.
+            Log in to your professional account and share your services with customers.
           </p>
           <Link
             href="/login"
@@ -169,9 +174,9 @@ export default function AddServicePage() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
         <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-sm">
-          <h1 className="text-2xl font-extrabold">Professional account required</h1>
+          <h1 className="text-2xl font-extrabold">This page is for professionals</h1>
           <p className="mt-3 text-slate-500">
-            Only registered professionals can publish services on NamiWorks.
+            Publishing is available to professional accounts. Want to offer your services? Create a professional account and you&apos;re on your way.
           </p>
           <Link
             href="/"

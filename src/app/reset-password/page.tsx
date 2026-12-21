@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
 import { isPasswordValid } from '../lib/password'
+import { friendlyError } from '../lib/messages'
+import PasswordInput from '../components/PasswordInput'
 
 export default function ResetPasswordPage() {
   const router = useRouter()
@@ -15,6 +17,7 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false)
   const [checking, setChecking] = useState(true)
   const [validRecovery, setValidRecovery] = useState(false)
+  const [done, setDone] = useState(false)
 
   useEffect(() => {
     const {
@@ -26,7 +29,13 @@ export default function ResetPasswordPage() {
       }
     })
 
-    return () => subscription.unsubscribe()
+    // If no valid recovery arrives, stop waiting and explain what to do
+    const timer = window.setTimeout(() => setChecking(false), 4000)
+
+    return () => {
+      window.clearTimeout(timer)
+      subscription.unsubscribe()
+    }
   }, [])
 
   async function handleReset(e: React.FormEvent<HTMLFormElement>) {
@@ -34,19 +43,21 @@ export default function ResetPasswordPage() {
     setMessage('')
 
     if (!validRecovery) {
-      setMessage('Your recovery session is invalid. Request a new reset link.')
+      setMessage(
+        'This reset link is no longer valid. Request a new one and we will get you back in.'
+      )
       return
     }
 
     if (!isPasswordValid(password)) {
       setMessage(
-        'Your password must have at least 8 characters, 2 uppercase letters, 1 number and 1 special character.'
+        'Choose a password with at least 8 characters, 2 uppercase letters, 1 number and 1 special character.'
       )
       return
     }
 
     if (password !== confirmPassword) {
-      setMessage('Passwords do not match.')
+      setMessage("Those two passwords don't match. Try typing them again.")
       return
     }
 
@@ -55,7 +66,12 @@ export default function ResetPasswordPage() {
     const { error } = await supabase.auth.updateUser({ password })
 
     if (error) {
-      setMessage(error.message)
+      setMessage(
+        friendlyError(
+          error,
+          "We couldn't update your password just now. Please try again."
+        )
+      )
       setLoading(false)
       return
     }
@@ -63,13 +79,16 @@ export default function ResetPasswordPage() {
     await supabase.auth.signOut()
 
     setLoading(false)
-    router.replace('/login')
+    setDone(true)
+
+    // Give people a moment to read the good news
+    window.setTimeout(() => router.replace('/login'), 1800)
   }
 
   if (checking) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <p className="text-slate-600">Checking your recovery link...</p>
+        <p className="text-slate-600">Checking your reset link...</p>
       </main>
     )
   }
@@ -85,15 +104,22 @@ export default function ResetPasswordPage() {
           Reset your password
         </h1>
 
-        {validRecovery ? (
+        {done ? (
+          <p
+            role="status"
+            className="mt-4 rounded-lg bg-green-50 p-4 text-sm text-green-700"
+          >
+            Your password is updated. Taking you to login...
+          </p>
+        ) : validRecovery ? (
           <>
             <p className="mt-2 text-slate-600">
-              Enter your new password below.
+              Choose a new password. Make it a good one.
             </p>
 
             <form onSubmit={handleReset} className="mt-6 space-y-4">
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="new-password"
                 placeholder="New password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -102,8 +128,8 @@ export default function ResetPasswordPage() {
                 className="w-full rounded-lg border border-slate-300 p-3 text-slate-900"
               />
 
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="new-password"
                 placeholder="Confirm new password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -122,9 +148,18 @@ export default function ResetPasswordPage() {
             </form>
           </>
         ) : (
-          <p className="mt-3 text-red-600">
-            Your recovery link is invalid or expired. Please request a new one.
-          </p>
+          <div className="mt-3">
+            <p className="text-red-600">
+              This reset link has expired or was already used. Request a new one and we&apos;ll get you back in.
+            </p>
+
+            <Link
+              href="/forgot-password"
+              className="mt-4 block rounded-lg bg-blue-900 p-3 text-center font-semibold text-white hover:bg-blue-800"
+            >
+              Send me a new link
+            </Link>
+          </div>
         )}
 
         {message && (

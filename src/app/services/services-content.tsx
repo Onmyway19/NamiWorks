@@ -111,7 +111,9 @@ export default function ServicesPage() {
 
       if (error) {
         console.error('Error fetching services:', error.message)
-        setError('We could not load services. Please try again.')
+        setError(
+          "We couldn't load the services just now. Check your connection and give it another try."
+        )
       } else {
         setServices((data || []) as Service[])
       }
@@ -320,7 +322,7 @@ if (initialQuery !== previousQuery) {
         {!loading && error && (
           <div className="rounded-2xl border border-red-200 bg-white px-6 py-12 text-center">
             <h3 className="text-xl font-bold text-red-600">
-              Something went wrong
+              Hmm, that didn&apos;t load
             </h3>
 
             <p className="mt-2 text-sm text-slate-500">{error}</p>

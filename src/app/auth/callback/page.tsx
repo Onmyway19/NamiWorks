@@ -1,10 +1,13 @@
-
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '../../lib/supabase'
 import type { EmailOtpType } from '@supabase/supabase-js'
+import { friendlyError, UserMessageError } from '../../lib/messages'
+
+const expiredLinkMessage =
+  "This confirmation link has expired or was already used. If you've already confirmed your email, you can log in now."
 
 export default function AuthCallbackPage() {
   const [message, setMessage] = useState('Confirming your email...')
@@ -28,7 +31,7 @@ export default function AuthCallbackPage() {
           params.get('error_description')
 
         if (urlError) {
-          throw new Error(urlError.replace(/\+/g, ' '))
+          throw new UserMessageError(expiredLinkMessage)
         }
 
         // Confirmation using a PKCE authorization code
@@ -55,9 +58,7 @@ export default function AuthCallbackPage() {
             !otpType ||
             !allowedTypes.includes(otpType as EmailOtpType)
           ) {
-            throw new Error(
-              'Confirmation link is missing or invalid. Please request a new one.'
-            )
+            throw new UserMessageError(expiredLinkMessage)
           }
 
           const { error: verifyError } =
@@ -70,7 +71,7 @@ export default function AuthCallbackPage() {
         }
 
         setMessage(
-          'Your email has been successfully confirmed! You can now log in to NamiWorks.'
+          "You're all set! Your email is confirmed and your NamiWorks account is ready. Log in to get started."
         )
 
         window.history.replaceState(
@@ -80,11 +81,7 @@ export default function AuthCallbackPage() {
         )
       } catch (err) {
         setError(true)
-        setMessage(
-          err instanceof Error
-            ? err.message
-            : 'Email confirmation failed. Please try again.'
-        )
+        setMessage(friendlyError(err, expiredLinkMessage))
       }
     }
 
@@ -102,7 +99,7 @@ export default function AuthCallbackPage() {
           <div className="text-5xl">{error ? '⚠️' : '✉️'}</div>
 
           <h1 className="mt-5 text-2xl font-bold text-slate-900">
-            {error ? 'Confirmation failed' : 'Email confirmation'}
+            {error ? "We couldn't confirm your email" : 'Welcome to NamiWorks'}
           </h1>
 
           <p className="mt-3 text-slate-600">{message}</p>

@@ -6,6 +6,10 @@ import { useSearchParams } from 'next/navigation'
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import { supabase } from '../lib/supabase'
 import { getPasswordRequirements, isPasswordValid } from '../lib/password'
+import { friendlyError, messages, UserMessageError } from '../lib/messages'
+import PasswordInput from '../components/PasswordInput'
+import GoogleButton from '../components/GoogleButton'
+import { clearPendingRole, setPendingRole } from '../lib/pending-role'
 
 type AccountRole = 'customer' | 'professional'
 
@@ -21,6 +25,7 @@ function RegisterForm() {
   const [password, setPassword] = useState('')
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState<'success' | 'error' | ''>('')
 
@@ -31,18 +36,53 @@ function RegisterForm() {
   const requirements = getPasswordRequirements(password)
   const passwordValid = isPasswordValid(password)
 
+  // Sign up with Google, keeping the account type chosen on the last screen
+  async function handleGoogleSignUp() {
+    setGoogleLoading(true)
+    setMessage('')
+    setMessageType('')
+
+    // Google takes the person away from our site and back, so remember
+    // their choice. The database makes the final decision.
+    setPendingRole(role)
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        // This exact address must be in Supabase > Authentication >
+        // URL Configuration > Redirect URLs
+        redirectTo: `${window.location.origin}/auth/oauth-callback`,
+        // Lets people pick the right Google account on shared devices
+        queryParams: { prompt: 'select_account' },
+      },
+    })
+
+    // On success the browser leaves for Google, so only errors land here
+    if (error) {
+      clearPendingRole()
+      setMessage(
+        friendlyError(
+          error,
+          "We couldn't open Google just now. Please try again, or sign up with your email."
+        )
+      )
+      setMessageType('error')
+      setGoogleLoading(false)
+    }
+  }
+
   // Register account
   async function handleRegister(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
 
     if (!passwordValid) {
-      setMessage('Please meet all the password requirements.')
+      setMessage('Almost there! Your password needs to meet every requirement in the list below.')
       setMessageType('error')
       return
     }
 
     if (!captchaToken) {
-      setMessage('Please complete the CAPTCHA verification first.')
+      setMessage(messages.securityCheck)
       setMessageType('error')
       return
     }
@@ -51,9 +91,11 @@ function RegisterForm() {
     setMessage('')
     setMessageType('')
 
+    const cleanEmail = email.trim().toLowerCase()
+
     try {
       const { data, error } = await supabase.auth.signUp({
-        email: email.trim().toLowerCase(),
+        email: cleanEmail,
         password,
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
@@ -68,21 +110,18 @@ function RegisterForm() {
       if (error) throw error
 
       if (!data.user) {
-        throw new Error('Registration could not be completed.')
+        throw new UserMessageError(
+          "We couldn't finish creating your account. Please try again."
+        )
       }
 
       setMessage(
-        'Account created! Please check your email and click the confirmation link before logging in.'
+        `Almost there! We've sent a confirmation link to ${cleanEmail}. Open it to activate your account, then come back and log in. Can't find it? Check your spam folder.`
       )
       setMessageType('success')
       setPassword('')
     } catch (error: unknown) {
-      console.error('Registration error:', error)
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'Something went wrong. Please try again.'
-      )
+      setMessage(friendlyError(error))
       setMessageType('error')
     } finally {
       setLoading(false)
@@ -127,6 +166,23 @@ function RegisterForm() {
           </Link>
         </div>
 
+        {/* Google */}
+        <div className="mt-6">
+          <GoogleButton
+            onClick={handleGoogleSignUp}
+            loading={googleLoading}
+            disabled={loading}
+          />
+        </div>
+
+        <div className="mt-6 flex items-center gap-3">
+          <div className="h-px flex-1 bg-slate-200" />
+          <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            or sign up with email
+          </span>
+          <div className="h-px flex-1 bg-slate-200" />
+        </div>
+
         <form onSubmit={handleRegister} className="mt-6 space-y-5">
           <div>
             <label className={labelClass}>Full name</label>
@@ -153,9 +209,9 @@ function RegisterForm() {
 
           <div>
             <label className={labelClass}>Password</label>
-            <input
+            <PasswordInput
               required
-              type="password"
+              autoComplete="new-password"
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -207,7 +263,7 @@ function RegisterForm() {
               />
             ) : (
               <p className="text-sm text-red-600">
-                CAPTCHA site key is missing. Please check your environment settings.
+                Sign-up isn&apos;t available right now. Please try again shortly.
               </p>
             )}
           </div>

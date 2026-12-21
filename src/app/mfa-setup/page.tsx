@@ -1,9 +1,9 @@
-
 'use client'
 
 import { useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '../lib/supabase'
+import { friendlyError, UserMessageError } from '../lib/messages'
 
 export default function MFASetupPage() {
   const [factorId, setFactorId] = useState('')
@@ -25,7 +25,9 @@ export default function MFASetupPage() {
       if (userError) throw userError
 
       if (!userData.user) {
-        throw new Error('Please log in before setting up two-step verification.')
+        throw new UserMessageError(
+          "Please log in first, then we'll set up two-step verification together."
+        )
       }
 
       const { data: factorsData, error: factorsError } =
@@ -38,7 +40,9 @@ export default function MFASetupPage() {
       )
 
       if (verifiedFactors.length >= 5) {
-        throw new Error('You have reached the maximum of five verified authenticator factors.')
+        throw new UserMessageError(
+          "You've already connected the maximum of five authenticators. Remove one before adding another."
+        )
       }
 
       const { data, error: enrollError } =
@@ -54,9 +58,10 @@ export default function MFASetupPage() {
       setSecret(data.totp.secret)
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not start authenticator setup.'
+        friendlyError(
+          err,
+          "We couldn't start the setup just now. Please try again in a moment."
+        )
       )
     } finally {
       setLoading(false)
@@ -67,7 +72,7 @@ export default function MFASetupPage() {
     e.preventDefault()
 
     if (!factorId || !/^\d{6}$/.test(code)) {
-      setError('Please enter a valid six-digit authenticator code.')
+      setError('Enter the 6-digit code shown in your authenticator app.')
       return
     }
 
@@ -94,9 +99,10 @@ export default function MFASetupPage() {
       setCode('')
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Verification failed. Please try again.'
+        friendlyError(
+          err,
+          "We couldn't verify that code. Please try again."
+        )
       )
     } finally {
       setLoading(false)
@@ -129,11 +135,11 @@ export default function MFASetupPage() {
         {success ? (
           <div className="mt-8 rounded-xl border border-green-200 bg-green-50 p-5">
             <h2 className="text-lg font-bold text-green-800">
-              Two-step verification enabled!
+              Two-step verification is on
             </h2>
 
             <p className="mt-2 text-sm text-green-700">
-              Your authenticator app has been successfully connected to your NamiWorks account.
+              Nice work. Your authenticator app is connected, and your NamiWorks account now has an extra layer of protection.
             </p>
 
             <Link

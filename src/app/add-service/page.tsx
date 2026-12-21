@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '../lib/supabase'
 import LogoutButton from '../components/LogoutButton'
+import SecurityNudge from '../components/SecurityNudge'
 import { friendlyError } from '../lib/messages'
 
 const categories = [
@@ -68,16 +69,14 @@ export default function AddServicePage() {
         .single()
 
       if (!profileError && profile?.role === 'professional') {
-        // Professionals must have completed two-step verification.
-        // This is a convenience guard only: the database policy for
-        // publishing must enforce the same rule (aal2).
+        // Two-step verification is optional. Only people who turned it on
+        // need to verify it before publishing (the database enforces the
+        // same rule; this just sends them to the right page).
         const { data: aal } =
           await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
 
-        if (aal?.currentLevel !== 'aal2') {
-          router.replace(
-            aal?.nextLevel === 'aal2' ? '/mfa-verify' : '/mfa-setup'
-          )
+        if (aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+          router.replace('/mfa-verify')
           return
         }
 
@@ -211,6 +210,8 @@ export default function AddServicePage() {
           </div>
         </div>
       </nav>
+
+      <SecurityNudge />
 
       {/* Form */}
       <section className="px-6 py-12">

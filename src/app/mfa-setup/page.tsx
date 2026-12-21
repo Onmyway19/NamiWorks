@@ -127,7 +127,7 @@ export default function MFASetupPage() {
               Two-step verification
             </h1>
             <p className="text-sm text-slate-600">
-              Secure your NamiWorks account.
+              Optional, but the best way to protect your account.
             </p>
           </div>
         </div>
@@ -156,7 +156,7 @@ export default function MFASetupPage() {
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Connect an authenticator app such as Google Authenticator or Microsoft Authenticator. You will use it to generate a six-digit security code when verifying your identity.
+              Connect an authenticator app such as Google Authenticator or Microsoft Authenticator. Once it&apos;s on, you&apos;ll enter a six-digit code from the app each time you log in. Keep that phone safe, because you&apos;ll need it to get in.
             </p>
 
             <button
@@ -247,7 +247,7 @@ export default function MFASetupPage() {
             href="/"
             className="mt-6 block text-center text-sm font-medium text-slate-600 hover:text-blue-900"
           >
-            ← Back
+            Maybe later
           </Link>
         )}
       </div>

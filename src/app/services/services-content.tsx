@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { supabase } from '../lib/supabase'
 import LogoutButton from '../components/LogoutButton'
+import SecurityNudge from '../components/SecurityNudge'
 
 type Service = {
   id: string
@@ -13,7 +14,6 @@ type Service = {
   service_category: string
   description: string
   location: string
-  phone: string | null
   price_from: number | null
   is_active: boolean
   created_at: string
@@ -103,7 +103,11 @@ export default function ServicesPage() {
 
       const { data, error } = await supabase
         .from('services')
-        .select('*')
+        // Name the columns instead of using *: phone numbers are not
+        // available to people who are not logged in.
+        .select(
+          'id, professional_id, business_name, service_category, description, location, price_from, is_active, created_at'
+        )
         .eq('is_active', true)
         .order('created_at', { ascending: false })
 
@@ -230,6 +234,8 @@ if (initialQuery !== previousQuery) {
           </div>
         </div>
       </nav>
+
+      {signedIn && <SecurityNudge />}
 
       {/* Hero */}
       <section className="bg-white px-6 py-14">

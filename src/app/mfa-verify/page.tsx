@@ -44,9 +44,10 @@ export default function MFAVerifyPage() {
           (factor) => factor.status === 'verified'
         )
 
-        // No authenticator yet: send the user to set one up
+        // Two-step verification is optional and not turned on for this
+        // person, so there is nothing to verify: send them on their way
         if (!verified) {
-          router.replace('/mfa-setup')
+          await goToDestination(userData.user.id)
           return
         }
 

@@ -95,7 +95,7 @@ export default function OAuthCallbackPage() {
         // /choose-role, and everyone else to their home page
         const next = await getNextPath(session.user.id)
 
-        router.replace(next ?? '/services')
+        router.replace(next ?? '/dashboard')
       } catch (err) {
         setFailed(true)
         setMessage(

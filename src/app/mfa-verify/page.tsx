@@ -31,7 +31,7 @@ export default function MFAVerifyPage() {
 
         // Already verified in this session
         if (aal?.currentLevel === 'aal2') {
-          await goToDestination(userData.user.id)
+          await goToDestination()
           return
         }
 
@@ -47,7 +47,7 @@ export default function MFAVerifyPage() {
         // Two-step verification is optional and not turned on for this
         // person, so there is nothing to verify: send them on their way
         if (!verified) {
-          await goToDestination(userData.user.id)
+          await goToDestination()
           return
         }
 
@@ -68,16 +68,9 @@ export default function MFAVerifyPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  async function goToDestination(userId: string) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', userId)
-      .single()
-
-    router.replace(
-      profile?.role === 'professional' ? '/add-service' : '/services'
-    )
+  // Everyone lands on their dashboard, which shows the right view
+  async function goToDestination() {
+    router.replace('/dashboard')
   }
 
   async function handleVerify(e: FormEvent<HTMLFormElement>) {
@@ -112,7 +105,7 @@ export default function MFAVerifyPage() {
         return
       }
 
-      await goToDestination(userData.user.id)
+      await goToDestination()
     } catch (err) {
       setError(
         friendlyError(

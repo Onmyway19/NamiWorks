@@ -34,7 +34,7 @@ export default function ChooseRolePage() {
         // Already chose before: nothing to do here
         if (status?.roleChosen) {
           const next = await getNextPath(data.user.id)
-          router.replace(next ?? '/services')
+          router.replace(next ?? '/dashboard')
           return
         }
       } catch {
@@ -66,7 +66,7 @@ export default function ChooseRolePage() {
 
       const next = data.user ? await getNextPath(data.user.id) : null
 
-      router.replace(next ?? '/services')
+      router.replace(next ?? '/dashboard')
     } catch (err) {
       setError(
         friendlyError(

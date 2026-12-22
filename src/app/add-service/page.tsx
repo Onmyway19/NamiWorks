@@ -7,30 +7,9 @@ import { supabase } from '../lib/supabase'
 import LogoutButton from '../components/LogoutButton'
 import SecurityNudge from '../components/SecurityNudge'
 import { friendlyError } from '../lib/messages'
+import { serviceCategories } from '../lib/categories'
 
-const categories = [
-  'Plumbing',
-  'Cleaning',
-  'Electrical',
-  'Painting',
-  'Construction',
-  'Carpentry',
-  'Roofing',
-  'Computer Repair',
-  'IT Support',
-  'Web Design',
-  'Photography',
-  'Mechanics',
-  'Car Wash',
-  'Hair Styling',
-  'Makeup',
-  'Tutoring',
-  'Catering',
-  'Event Planning',
-  'Gardening',
-  'Moving',
-  'Other',
-]
+const categories = serviceCategories
 
 export default function AddServicePage() {
   const router = useRouter()
@@ -130,12 +109,12 @@ export default function AddServicePage() {
       return
     }
 
-    setMessage("You're live! Customers can find your service now. Taking you to the marketplace...")
+    setMessage("You're live! Customers can find your service now. Taking you to your dashboard...")
 
     setSaving(false)
 
     setTimeout(() => {
-      router.push('/services')
+      router.push('/dashboard')
       router.refresh()
     }, 1200)
   }
@@ -199,6 +178,13 @@ export default function AddServicePage() {
           </Link>
 
           <div className="flex items-center gap-3">
+            <Link
+              href="/dashboard"
+              className="text-sm font-semibold text-slate-600 hover:text-orange-500"
+            >
+              Dashboard
+            </Link>
+
             <Link
               href="/services"
               className="text-sm font-semibold text-slate-600 hover:text-orange-500"

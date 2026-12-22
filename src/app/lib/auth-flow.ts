@@ -31,7 +31,7 @@ export async function getAccountStatus(
 }
 
 // Decides where a user goes right after signing in.
-export async function getPostLoginPath(role: AccountRole): Promise<string> {
+export async function getPostLoginPath(): Promise<string> {
   const { data: factorData, error } = await supabase.auth.mfa.listFactors()
 
   if (error) throw error
@@ -44,13 +44,13 @@ export async function getPostLoginPath(role: AccountRole): Promise<string> {
   // verify it for this session; everyone else goes straight in.
   if (hasVerifiedFactor) return '/mfa-verify'
 
-  return role === 'professional' ? '/add-service' : '/services'
+  return '/dashboard'
 }
 
 // The one place that decides where a signed-in person should land next:
 //  - no account type chosen yet (Google sign-up)  -> /choose-role
 //  - two-step verification turned on              -> /mfa-verify
-//  - everyone else                                -> their home page
+//  - everyone else                                -> their dashboard
 // Returns null when the profile cannot be loaded.
 export async function getNextPath(userId: string): Promise<string | null> {
   const status = await getAccountStatus(userId)
@@ -59,5 +59,5 @@ export async function getNextPath(userId: string): Promise<string | null> {
 
   if (!status.roleChosen) return '/choose-role'
 
-  return getPostLoginPath(status.role)
+  return getPostLoginPath()
 }

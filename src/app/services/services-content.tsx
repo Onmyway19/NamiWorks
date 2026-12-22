@@ -203,13 +203,22 @@ if (initialQuery !== previousQuery) {
 
             {signedIn ? (
               <>
+                <Link
+                  href="/dashboard"
+                  className="text-sm font-medium text-slate-600 hover:text-orange-500"
+                >
+                  Dashboard
+                </Link>
+
                 {isProfessional && (
-                  <Link
-                    href="/add-service"
-                    className="rounded-full bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600"
-                  >
-                    Publish a service
-                  </Link>
+                  <>
+                    <Link
+                      href="/add-service"
+                      className="rounded-full bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600"
+                    >
+                      Publish a service
+                    </Link>
+                  </>
                 )}
 
                 <LogoutButton />
@@ -382,10 +391,10 @@ if (initialQuery !== previousQuery) {
                 </div>
 
                 <Link
-                  href="/login"
+                  href={`/services/${service.id}`}
                   className="mt-5 block rounded-full bg-orange-500 px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-orange-600"
                 >
-                  View professional
+                  View details
                 </Link>
               </article>
             ))}
